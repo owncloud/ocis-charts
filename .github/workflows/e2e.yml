@@ -1,0 +1,120 @@
+name: E2E
+
+# Deploys charts/ocis into a throwaway kind cluster and runs ci/e2e/smoke-test.sh
+# against it.
+#
+# Scenarios:
+#   install  - fresh install of the chart from this commit
+#   upgrade  - (pull requests only) install the chart from the PR's base commit,
+#              then `helm upgrade` to the chart from the PR
+#
+# Uses kind, helm, kubectl and jq preinstalled on the GitHub-hosted runner, so
+# no third-party actions are needed.
+#
+# Note: because of the `paths` filters below, these jobs must not be made
+# required status checks; PRs not touching those paths never report them.
+
+on:
+  pull_request:
+    paths:
+      - charts/**
+      - ci/e2e/**
+      - .github/workflows/e2e.yml
+  push:
+    branches:
+      - main
+    paths:
+      - charts/**
+      - ci/e2e/**
+      - .github/workflows/e2e.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  # Supersede outdated PR runs, but give every commit on main a result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NAMESPACE: ocis
+  RELEASE: ocis
+  VALUES: charts/ocis/ci/deployment-values.yaml
+  HELM_TIMEOUT: 15m
+
+jobs:
+  e2e:
+    name: e2e (${{ matrix.scenario }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ${{ github.event_name == 'pull_request' && fromJSON('["install", "upgrade"]') || fromJSON('["install"]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history so the upgrade scenario can check out the PR base commit.
+          fetch-depth: 0
+
+      - name: Show tool versions
+        run: |
+          kind version
+          helm version
+          kubectl version --client
+          jq --version
+
+      - name: Create kind cluster
+        run: |
+          kind create cluster --name ocis --wait 180s
+          kubectl cluster-info
+          kubectl get storageclass
+
+      - name: Install chart from base commit
+        if: matrix.scenario == 'upgrade'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
+          helm install "$RELEASE" "$RUNNER_TEMP/base/charts/ocis" \
+            --namespace "$NAMESPACE" --create-namespace \
+            --values "$RUNNER_TEMP/base/$VALUES" \
+            --wait --timeout "$HELM_TIMEOUT"
+
+      # Only wait for the rollout: the full checks run against the upgraded
+      # release, and the base may predate fixes to the CI values.
+      - name: Wait for base release
+        if: matrix.scenario == 'upgrade'
+        env:
+          ROLLOUT_ONLY: "true"
+        run: ci/e2e/smoke-test.sh "$NAMESPACE"
+
+      - name: Install chart
+        if: matrix.scenario == 'install'
+        run: |
+          helm install "$RELEASE" charts/ocis \
+            --namespace "$NAMESPACE" --create-namespace \
+            --values "$VALUES" \
+            --wait --timeout "$HELM_TIMEOUT"
+
+      - name: Upgrade chart
+        if: matrix.scenario == 'upgrade'
+        run: |
+          helm upgrade "$RELEASE" charts/ocis \
+            --namespace "$NAMESPACE" \
+            --values "$VALUES" \
+            --wait --timeout "$HELM_TIMEOUT"
+
+      - name: Smoke test
+        env:
+          # CronJobs rendered with charts/ocis/ci/deployment-values.yaml.
+          MIN_CRONJOBS: "4"
+        run: ci/e2e/smoke-test.sh "$NAMESPACE"
+
+      - name: Dump diagnostics
+        if: failure()
+        run: ci/e2e/diagnostics.sh "$NAMESPACE"

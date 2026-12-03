@@ -21,6 +21,14 @@ features:
     enabled: true
   policies:
     enabled: true
+    # The proxy evaluates `data.proxy.granted`; without a `proxy` package the
+    # query is undefined and every request is denied.
+    policies:
+      - fileName: proxy.rego
+        content: |-
+          package proxy
+
+          default granted := true
   ocm:
     enabled: true
 services:
