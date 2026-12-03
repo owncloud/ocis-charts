@@ -10,6 +10,9 @@ name: E2E
 #
 # Uses kind, helm, kubectl and jq preinstalled on the GitHub-hosted runner, so
 # no third-party actions are needed.
+#
+# Note: because of the `paths` filters below, these jobs must not be made
+# required status checks; PRs not touching those paths never report them.
 
 on:
   pull_request:
@@ -30,7 +33,8 @@ permissions: {}
 
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: true
+  # Supersede outdated PR runs, but give every commit on main a result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NAMESPACE: ocis
@@ -106,6 +110,9 @@ jobs:
             --wait --timeout "$HELM_TIMEOUT"
 
       - name: Smoke test
+        env:
+          # CronJobs rendered with charts/ocis/ci/deployment-values.yaml.
+          MIN_CRONJOBS: "4"
         run: ci/e2e/smoke-test.sh "$NAMESPACE"
 
       - name: Dump diagnostics
