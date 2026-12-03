@@ -54,7 +54,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: ${{ matrix.scenario == 'upgrade' && 0 || 1 }}
+          # Full history so the upgrade scenario can check out the PR base commit.
+          fetch-depth: 0
 
       - name: Show tool versions
         run: |
@@ -80,8 +81,12 @@ jobs:
             --values "$RUNNER_TEMP/base/$VALUES" \
             --wait --timeout "$HELM_TIMEOUT"
 
-      - name: Smoke test base release
+      # Only wait for the rollout: the full checks run against the upgraded
+      # release, and the base may predate fixes to the CI values.
+      - name: Wait for base release
         if: matrix.scenario == 'upgrade'
+        env:
+          ROLLOUT_ONLY: "true"
         run: ci/e2e/smoke-test.sh "$NAMESPACE"
 
       - name: Install chart

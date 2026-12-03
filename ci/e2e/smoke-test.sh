@@ -7,6 +7,8 @@
 # succeed.
 #
 # Usage: ci/e2e/smoke-test.sh [namespace]
+#
+# Set ROLLOUT_ONLY=true to only wait for the workloads.
 
 set -euo pipefail
 
@@ -24,6 +26,11 @@ if [ -n "$(kubectl -n "$NAMESPACE" get statefulset -o name)" ]; then
   kubectl -n "$NAMESPACE" rollout status statefulset --timeout="$TIMEOUT"
 fi
 kubectl -n "$NAMESPACE" get pods -o wide
+
+if [ "${ROLLOUT_ONLY:-false}" = "true" ]; then
+  log "Rollout complete (ROLLOUT_ONLY=true, skipping checks)"
+  exit 0
+fi
 
 log "Checking ingress"
 kubectl -n "$NAMESPACE" get ingress proxy
