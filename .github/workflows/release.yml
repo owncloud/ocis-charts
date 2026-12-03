@@ -1,0 +1,112 @@
+name: Release Helm chart
+
+# Packages charts/ocis, attaches it to a GitHub release (v<chart version>) and
+# publishes a Helm repository index on GitHub Pages:
+#   helm repo add owncloud https://owncloud.github.io/ocis-charts/
+#
+# The index is rebuilt from all GitHub releases on every run, so the job is
+# idempotent and does not depend on the previously published index.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - charts/ocis/Chart.yaml
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create releases
+      pages: write # deploy to GitHub Pages
+      id-token: write # verify Pages deployment origin
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read chart metadata
+        id: chart
+        run: |
+          version="$(yq -r '.version' charts/ocis/Chart.yaml)"
+          app_version="$(yq -r '.appVersion' charts/ocis/Chart.yaml)"
+          {
+            echo "version=${version}"
+            echo "app_version=${app_version}"
+            echo "tag=v${version}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create release
+        env:
+          VERSION: ${{ steps.chart.outputs.version }}
+          APP_VERSION: ${{ steps.chart.outputs.app_version }}
+          TAG: ${{ steps.chart.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping packaging."
+            exit 0
+          fi
+          helm version
+          helm package charts/ocis --destination dist
+          gh release create "$TAG" "dist/ocis-${VERSION}.tgz" \
+            --repo "$REPO" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
+            --notes "Compatible with oCIS ${APP_VERSION}
+
+          For breaking changes see: https://doc.owncloud.com/ocis/next/deployment/container/orchestration/tab-pages/breaking-changes.html"
+
+      - name: Build Helm repository index
+        run: |
+          mkdir -p site work
+          for tag in $(gh release list --repo "$REPO" --limit 1000 --json tagName --jq '.[].tagName'); do
+            if ! gh release download "$tag" --repo "$REPO" --pattern 'ocis-*.tgz' --dir "work/$tag" 2>/dev/null; then
+              echo "No chart package in release $tag, skipping."
+              continue
+            fi
+            merge=()
+            if [ -f site/index.yaml ]; then
+              merge=(--merge site/index.yaml)
+            fi
+            helm repo index "work/$tag" --url "https://github.com/${REPO}/releases/download/${tag}" "${merge[@]}"
+            mv "work/$tag/index.yaml" site/index.yaml
+          done
+          test -f site/index.yaml
+          cat site/index.yaml
+          cat > site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head><meta charset="utf-8"><title>ownCloud Infinite Scale Helm Charts</title></head>
+          <body>
+          <h1>ownCloud Infinite Scale Helm Charts</h1>
+          <pre>helm repo add owncloud https://owncloud.github.io/ocis-charts/
+          helm install ocis owncloud/ocis</pre>
+          <p>See <a href="https://github.com/owncloud/ocis-charts">github.com/owncloud/ocis-charts</a>.</p>
+          </body>
+          </html>
+          EOF
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

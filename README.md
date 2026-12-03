@@ -22,7 +22,9 @@ helm repo add owncloud https://owncloud.github.io/ocis-charts/
 helm install ocis owncloud/ocis
 ```
 
-Chart documentation: [charts/ocis/README.md](https://github.com/owncloud/ocis-charts/blob/master/charts/ocis/README.md)
+Chart packages are published from the `main` branch. For oCIS 5, install from a checkout of the `stable-5` branch instead (`helm install ocis ./charts/ocis`).
+
+Chart documentation: [charts/ocis/README.md](https://github.com/owncloud/ocis-charts/blob/main/charts/ocis/README.md)
 
 ### Development
 
@@ -34,7 +36,7 @@ make schema   # Generate values schema
 
 ## Documentation
 
-- [oCIS Helm Chart README](https://github.com/owncloud/ocis-charts/blob/master/charts/ocis/README.md)
+- [oCIS Helm Chart README](https://github.com/owncloud/ocis-charts/blob/main/charts/ocis/README.md)
 - [oCIS Deployment Docs](https://doc.owncloud.com/ocis/next/deployment/container/orchestration/)
 - [Breaking Changes by Version](https://doc.owncloud.com/ocis/next/deployment/container/orchestration/tab-pages/breaking-changes.html)
 
