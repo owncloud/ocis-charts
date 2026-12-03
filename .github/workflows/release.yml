@@ -1,8 +1,10 @@
 name: Release Helm chart
 
 # Packages charts/ocis, attaches it to a GitHub release (v<chart version>) and
-# publishes a Helm repository index on GitHub Pages:
+# publishes it both as a Helm repository index on GitHub Pages and as an OCI
+# artifact on GitHub Container Registry:
 #   helm repo add owncloud https://owncloud.github.io/ocis-charts/
+#   helm install ocis oci://ghcr.io/owncloud/charts/ocis
 #
 # The index is rebuilt from all GitHub releases on every run, so the job is
 # idempotent and does not depend on the previously published index.
@@ -27,6 +29,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write # create releases
+      packages: write # push OCI artifact to ghcr.io
       pages: write # deploy to GitHub Pages
       id-token: write # verify Pages deployment origin
     environment:
@@ -64,6 +67,10 @@ jobs:
           fi
           helm version
           helm package charts/ocis --destination dist
+          # Push to the OCI registry before creating the release: a re-run is
+          # skipped once the release exists, while re-pushing is harmless.
+          echo "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push "dist/ocis-${VERSION}.tgz" oci://ghcr.io/owncloud/charts
           gh release create "$TAG" "dist/ocis-${VERSION}.tgz" \
             --repo "$REPO" \
             --target "$GITHUB_SHA" \

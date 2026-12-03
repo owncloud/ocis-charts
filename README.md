@@ -22,6 +22,12 @@ helm repo add owncloud https://owncloud.github.io/ocis-charts/
 helm install ocis owncloud/ocis
 ```
 
+The chart is also available as an OCI artifact:
+
+```bash
+helm install ocis oci://ghcr.io/owncloud/charts/ocis
+```
+
 Chart packages are published from the `main` branch. For oCIS 5, install from a checkout of the `stable-5` branch instead (`helm install ocis ./charts/ocis`).
 
 Chart documentation: [charts/ocis/README.md](https://github.com/owncloud/ocis-charts/blob/main/charts/ocis/README.md)
