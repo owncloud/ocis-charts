@@ -40,6 +40,10 @@ All take the scope as the first and only parameter.
 {{ .Values.secretRefs.machineAuthApiKeySecretRef | default "machine-auth-api-key" | quote }}
 {{- end -}}
 
+{{- define "secrets.natsAuthSecret" -}}
+{{ .Values.secretRefs.natsAuthSecretRef | default "nats-auth" | quote }}
+{{- end -}}
+
 {{- define "secrets.serviceAccountSecret" -}}
 {{ .Values.secretRefs.serviceAccountSecretRef | default "service-account-secret" | quote }}
 {{- end -}}

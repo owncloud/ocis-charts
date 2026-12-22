@@ -1768,6 +1768,15 @@ secretRefs:
   # type: [string, null]
   # required: false
   # @schema
+  # -- Reference to an existing secret with the credentials for the internal NATS server (see xref:{secrets}[Secrets]).
+  # The secret must have the keys `nats-username` and `nats-password`.
+  # If not set, the chart generates the secret `nats-auth`.
+  # Not used if `messagingSystem.external.enabled` equals `true`.
+  natsAuthSecretRef:
+  # @schema
+  # type: [string, null]
+  # required: false
+  # @schema
   # -- Reference to an existing SMTP email server settings secret (see xref:{secrets}[Secrets]).
   # Not used if `features.emailNotifications.enabled` equals `false`.
   # Not used if `features.emailNotifications.smtp.authentication` equals `none`.

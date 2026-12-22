@@ -59,6 +59,7 @@ spec:
               value: "0.0.0.0"
             - name: NATS_NATS_PORT
               value: "9233"
+            {{- include "ocis.natsAuth" . | nindent 12 }}
 
             - name: NATS_DEBUG_ADDR
               value: 0.0.0.0:9234

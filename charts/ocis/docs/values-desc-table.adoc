@@ -1290,6 +1290,12 @@ a| [subs=-attributes]
 a| [subs=-attributes]
 `nil`
 | Reference to an existing messaging system certificate authority secret (see xref:{secrets}[Secrets])
+| secretRefs.natsAuthSecretRef
+a| [subs=-attributes]
++string+
+a| [subs=-attributes]
+`nil`
+| Reference to an existing secret with the credentials for the internal NATS server (see xref:{secrets}[Secrets]). The secret must have the keys `nats-username` and `nats-password`. If not set, the chart generates the secret `nats-auth`. Not used if `messagingSystem.external.enabled` equals `true`.
 | secretRefs.notificationsSmtpSecretRef
 a| [subs=-attributes]
 +string+
